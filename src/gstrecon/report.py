@@ -82,9 +82,21 @@ def ims_suggestion(m: Match) -> tuple[Ims | None, str]:
 RESULT_COLUMNS = [
     "status", "differences", "books_entry_id", "gstr2b_ref", "supplier_gstin", "supplier_name",
     "invoice_no_books", "invoice_no_2b", "date_books", "date_2b", "taxable_books", "taxable_2b",
-    "tax_books", "tax_2b", "score", "ims_suggestion", "ims_reason", "itc_claimable", "itc_at_risk",
+    "tax_books", "tax_2b", "tax_type_books", "tax_type_2b", "value_books", "value_2b",
+    "score", "score_invoice", "score_date", "score_amount", "score_gstin",
+    "ims_suggestion", "ims_reason", "itc_claimable", "itc_at_risk",
     "itc_unrecorded", "itc_duplicate", "itc_suspicious", "reasons",
 ]
+
+
+def _tax_type(x) -> str:
+    if x is None:
+        return ""
+    if x.igst and not (x.cgst or x.sgst):
+        return "IGST"
+    if (x.cgst or x.sgst) and not x.igst:
+        return "CGST+SGST"
+    return "mixed" if x.igst else "none"
 
 
 def _d(x) -> str:
@@ -118,7 +130,15 @@ def result_rows(matches: list[Match]) -> list[dict[str, str]]:
             "taxable_2b": _r(i.taxable if i else None),
             "tax_books": _r(e.total_tax if e else None),
             "tax_2b": _r(i.total_tax if i else None),
+            "tax_type_books": _tax_type(e),
+            "tax_type_2b": _tax_type(i),
+            "value_books": _r(e.invoice_value if e else None),
+            "value_2b": _r(i.invoice_value if i else None),
             "score": f"{m.score.total:.2f}" if m.score else "",
+            "score_invoice": f"{m.score.invoice:.2f}" if m.score else "",
+            "score_date": f"{m.score.date:.2f}" if m.score else "",
+            "score_amount": f"{m.score.amount:.2f}" if m.score else "",
+            "score_gstin": f"{m.score.gstin:.2f}" if m.score else "",
             "ims_suggestion": ims.value if ims else "",
             "ims_reason": why,
             "itc_claimable": _r(itc.claimable),

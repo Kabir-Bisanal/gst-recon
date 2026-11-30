@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GST Reconciliation</title>
+<meta name="description" content="Match your purchase register against GSTR-2B and see the input tax credit at risk. Runs entirely in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='5' width='12' height='22' rx='2' fill='%233346A6'/%3E%3Crect x='17' y='5' width='12' height='22' rx='2' fill='%230E7A6A'/%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap top-row">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><i class="b"></i><i class="p"></i></span>
+      <span>GST reconciliation</span>
+    </div>
+    <p class="privacy">Runs in your browser. Your files never leave this device.</p>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <section class="intro" aria-labelledby="intro-title">
+    <h1 id="intro-title">Match your purchase register against GSTR-2B</h1>
+    <p class="lede">Find the input tax credit your suppliers haven't reported, the invoices that don't agree, and which supplier to call first.</p>
+
+    <form id="upload" class="copies" novalidate>
+      <label class="copy books" for="register-input">
+        <span class="copy-side">Your copy</span>
+        <span class="copy-title">Purchase register</span>
+        <span class="copy-hint">One CSV with every purchase invoice you've booked</span>
+        <input id="register-input" type="file" accept=".csv,text/csv">
+        <span class="copy-file" id="register-name">No file chosen</span>
+      </label>
+      <label class="copy portal" for="twob-input">
+        <span class="copy-side">Supplier's copy</span>
+        <span class="copy-title">GSTR-2B</span>
+        <span class="copy-hint">One or more monthly JSON files downloaded from the GST portal</span>
+        <input id="twob-input" type="file" accept=".json,application/json" multiple>
+        <span class="copy-file" id="twob-name">No files chosen</span>
+      </label>
+      <div class="actions">
+        <button type="submit" class="primary" id="run-files">Reconcile my files</button>
+        <button type="button" class="link" id="get-samples">Download sample files</button>
+      </div>
+    </form>
+
+    <div class="demo">
+      <p>No files to hand? Run it on a generated business with a year of invoices and known mistakes.</p>
+      <div class="demo-controls">
+        <fieldset class="seg" aria-label="Sample difficulty">
+          <label><input type="radio" name="difficulty" value="normal" checked><span>Normal</span></label>
+          <label><input type="radio" name="difficulty" value="hard"><span>Messy</span></label>
+        </fieldset>
+        <label class="seed">Seed <input id="seed" type="number" min="1" max="99999" value="42" inputmode="numeric"></label>
+        <button type="button" class="secondary" id="run-demo">Run sample data</button>
+      </div>
+    </div>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section id="results" class="results" hidden aria-labelledby="headline">
+    <h2 id="headline" class="headline"></h2>
+    <p id="subline" class="subline"></p>
+
+    <dl id="figures" class="figures"></dl>
+
+    <div class="overview">
+      <figure class="panel" aria-labelledby="dist-title">
+        <figcaption id="dist-title">Where every invoice ended up</figcaption>
+        <ol id="dist" class="bars"></ol>
+      </figure>
+      <figure class="panel" id="eval-panel" hidden aria-labelledby="eval-title">
+        <figcaption id="eval-title">Checked against the known answers</figcaption>
+        <p class="note">The sample data records every mistake it injects, so the matcher can be scored. The comparison is an exact lookup on GSTIN and invoice number, the way most spreadsheets do it.</p>
+        <table class="compare">
+          <thead><tr><th scope="col"></th><th scope="col">This matcher</th><th scope="col">Exact lookup</th></tr></thead>
+          <tbody id="eval-body"></tbody>
+        </table>
+      </figure>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Result views">
+      <button role="tab" id="tab-invoices" aria-controls="view-invoices" aria-selected="true">Invoices</button>
+      <button role="tab" id="tab-suppliers" aria-controls="view-suppliers" aria-selected="false" tabindex="-1">Suppliers to chase</button>
+      <button role="tab" id="tab-ims" aria-controls="view-ims" aria-selected="false" tabindex="-1">IMS suggestions</button>
+      <span class="tab-actions">
+        <button type="button" class="link" id="dl-recon">Download invoices CSV</button>
+        <button type="button" class="link" id="dl-sup">Download suppliers CSV</button>
+      </span>
+    </div>
+
+    <div id="view-invoices" role="tabpanel" aria-labelledby="tab-invoices" class="view">
+      <div class="filters">
+        <div id="status-chips" class="chips" role="group" aria-label="Filter by status"></div>
+        <div class="filter-row">
+          <label>Difference
+            <select id="diff-filter"><option value="">Any</option></select>
+          </label>
+          <label>Sort
+            <select id="sort">
+              <option value="date">Invoice date</option>
+              <option value="risk">ITC at risk, highest first</option>
+            </select>
+          </label>
+          <label class="search">Search
+            <input id="search" type="search" placeholder="Supplier, GSTIN or invoice no.">
+          </label>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="grid" id="inv-table">
+          <thead><tr>
+            <th scope="col">Status</th><th scope="col">Supplier</th><th scope="col">Invoice no.</th>
+            <th scope="col">Date</th><th scope="col" class="num">Taxable value</th>
+            <th scope="col">Differences</th><th scope="col" class="num">ITC at risk</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <nav class="pager" id="inv-pager" aria-label="Invoice pages"></nav>
+    </div>
+
+    <div id="view-suppliers" role="tabpanel" aria-labelledby="tab-suppliers" class="view" hidden>
+      <p class="note">Ranked by ITC at risk. Chase the top of this list before the return is filed.</p>
+      <div class="table-wrap">
+        <table class="grid" id="sup-table">
+          <thead><tr>
+            <th scope="col">Supplier</th><th scope="col" class="num">Matched</th><th scope="col" class="num">With differences</th>
+            <th scope="col" class="num">Needs review</th><th scope="col" class="num">Not in GSTR-2B</th>
+            <th scope="col" class="num">Not in your books</th><th scope="col" class="num">ITC at risk</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <nav class="pager" id="sup-pager" aria-label="Supplier pages"></nav>
+    </div>
+
+    <div id="view-ims" role="tabpanel" aria-labelledby="tab-ims" class="view" hidden>
+      <p class="note">What to do with each invoice in the Invoice Management System. These are suggestions from simple written rules, not tax advice. Check anything you reject or keep pending.</p>
+      <dl id="ims-counts" class="ims-counts"></dl>
+      <div class="table-wrap">
+        <table class="grid" id="ims-table">
+          <thead><tr>
+            <th scope="col">Suggestion</th><th scope="col">Supplier</th><th scope="col">Invoice no.</th>
+            <th scope="col" class="num">Tax in GSTR-2B</th><th scope="col">Why</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <nav class="pager" id="ims-pager" aria-label="IMS pages"></nav>
+    </div>
+  </section>
+</main>
+
+<dialog id="detail" aria-labelledby="detail-title">
+  <form method="dialog" class="detail-close"><button aria-label="Close details">Close</button></form>
+  <div id="detail-body"></div>
+</dialog>
+
+<footer class="foot wrap">
+  <p>Reconciliation aid, not tax advice. Final ITC decisions sit with your business and its CA. The GSTR-2B layout follows the portal download; GSTN doesn't publish an official schema.</p>
+  <p><a href="https://github.com/Kabir-Bisanal/gst-recon">Source code and method</a></p>
+</footer>
+
+<script src="app.js" type="module"></script>
+</body>
+</html>

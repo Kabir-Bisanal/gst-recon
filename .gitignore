@@ -7,3 +7,4 @@ __pycache__/
 # Generated data. Never commit real GST data.
 data/*
 !data/.gitkeep
+_site/

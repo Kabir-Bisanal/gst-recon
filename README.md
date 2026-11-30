@@ -2,7 +2,29 @@
 
 Reconcile an Indian business's **purchase register** against its monthly **GSTR-2B**, find the input tax credit (ITC) at risk, suggest Invoice Management System (IMS) actions, and rank suppliers by how much ITC they're holding up.
 
-Pure Python, no third-party runtime dependencies.
+Pure Python, no third-party runtime dependencies. The dashboard runs the same engine in your browser, so GST files never leave your device.
+
+**Live dashboard:** https://kabir-bisanal.github.io/gst-recon/
+
+## Dashboard
+
+A static page that runs this package inside the browser with [Pyodide](https://pyodide.org) (Python compiled to WebAssembly). There's no server: uploaded files are read in the browser and never sent anywhere.
+
+- Upload a purchase register CSV and one or more GSTR-2B JSON files, or run the sample data (normal or messy, any seed)
+- The headline is the ITC in your books that GSTR-2B doesn't back yet, followed by claimable, unrecorded, suspicious and duplicate ITC
+- Every invoice shows your books and GSTR-2B side by side, with the differing fields marked, the match score broken down, and the reasons
+- Suppliers ranked by ITC at risk, and IMS accept / keep pending / reject suggestions
+- With sample data, the page also scores the matcher against the known answers and against an exact lookup
+- CSV downloads of both tables
+
+Preview locally:
+
+```powershell
+.venv\Scripts\python scripts/build_site.py
+.venv\Scripts\python -m http.server 8000 -d _site
+```
+
+The GitHub Actions workflow in `.github/workflows/pages.yml` runs the tests on every push and deploys `_site` to GitHub Pages from `main`. Matching ~2,000 invoices takes about 8 seconds in the browser, against 1–2 seconds natively.
 
 ## Why
 
@@ -103,8 +125,11 @@ src/gstrecon/
   report.py          ITC, IMS suggestions, supplier follow-ups, CSV/JSON output
   evaluate.py        metrics against ground truth + exact-match baseline
   synth/             synthetic data generator with labelled, injected errors
+  web.py             JSON entry points for the browser dashboard
   cli.py             reconcile / evaluate / synth
-tests/               58 tests
+web/                 dashboard page, styles, UI script, Pyodide worker
+scripts/build_site.py  assembles web/ + the package into _site/ for GitHub Pages
+tests/               61 tests
 ```
 
 ## Synthetic data
@@ -133,4 +158,4 @@ The same seed gives byte-identical files.
 2. 180-day payment rule (ITC reversal when a supplier isn't paid) and Section 16(4) deadline alerts
 3. Supplier follow-up messages (email/WhatsApp drafts) from `supplier_followups.csv`
 4. Manual review workflow: accept or override a pair, logged to the audit trail
-5. API (FastAPI) and dashboard
+5. Saved review decisions in the dashboard (accept or override a pair)
