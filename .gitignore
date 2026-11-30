@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+
+# Generated data. Never commit real GST data.
+data/*
+!data/.gitkeep
